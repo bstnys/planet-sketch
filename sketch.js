@@ -1,7 +1,8 @@
 // 행성 — 태양은 당긴다. 행성은 앞으로 나아가려 한다. 그 둘이 맞서는 동안 행성은 돈다.
-// 점(태양)과 행성 둘, 그리고 그 사이의 선들.
-// 선의 진하기 = 지금 태양이 당기는 힘. 행성 앞의 짧은 선 = 행성이 나아가려는 힘(속도).
-// 가까워지면 세게 당기고 빨라지고, 멀어지면 약하게 당기고 느려진다.
+// 행성마다 두 팔이 반대로 뻗는다.
+//  · 태양 쪽 팔 = 태양이 당기는 힘
+//  · 바깥쪽 팔 = 앞으로 나아가려다 궤도 밖으로 밀려나는 힘
+// 두 팔이 같으면 원을 그리며 돈다. 당기는 팔이 길면 안으로 끌려 들어가고, 미는 팔이 길면 바깥으로 밀려난다.
 //
 // 행성 둘
 //  · 내 행성(큰 원)       : 내가 밀당에 끼어들 수 있다
@@ -49,15 +50,30 @@ class Planet {
     }
   }
   draw() {
-    // 당기는 힘: 태양과 잇는 선. 셀수록 진하고 굵다
-    let fNorm = constrain(this.force.mag() / pullAt(R0), 0, 5);
-    stroke(255, constrain(25 + fNorm * 45, 25, 230) * this.ink);
-    strokeWeight(0.6 + fNorm * 0.3);
+    let d = p5.Vector.sub(sun, this.pos);
+    let r = max(d.mag(), 1);
+    let u = d.copy().mult(1 / r);                       // 태양 쪽 방향
+    // 당기는 힘(태양 쪽)과 미는 힘(바깥쪽: 앞으로 나아가려다 궤도 밖으로 밀려나는 힘)
+    let vr = this.vel.dot(u);
+    let vt2 = max(this.vel.magSq() - vr * vr, 0);       // 궤도를 따라 도는 속도²
+    let pull = this.force.mag();
+    let push = vt2 / r;
+    let unit = 42 / pullAt(R0);                          // 평소 원 궤도일 때 두 팔 모두 42px
+    let Lin = min(pull * unit, 170), Lout = min(push * unit, 170);
+
+    // 태양과 이어주는 옅은 끈
+    stroke(255, 22 * this.ink); strokeWeight(1);
     line(sun.x, sun.y, this.pos.x, this.pos.y);
-    // 나아가는 힘: 행성 앞의 짧은 선. 빠를수록 길다
-    let tip = p5.Vector.add(this.pos, p5.Vector.mult(this.vel, 14));
-    stroke(235, 170 * this.ink); strokeWeight(1);
-    line(this.pos.x, this.pos.y, tip.x, tip.y);
+    // 당기는 팔 (태양 쪽) / 미는 팔 (바깥쪽). 길이 = 힘의 세기. 긴 쪽이 이긴다
+    strokeWeight(1.6);
+    stroke(255, 220 * this.ink);
+    line(this.pos.x, this.pos.y, this.pos.x + u.x * Lin, this.pos.y + u.y * Lin);
+    stroke(255, 220 * this.ink);
+    line(this.pos.x, this.pos.y, this.pos.x - u.x * Lout, this.pos.y - u.y * Lout);
+    // 팔 끝의 작은 점
+    noStroke(); fill(255, 220 * this.ink);
+    circle(this.pos.x + u.x * Lin, this.pos.y + u.y * Lin, 3);
+    circle(this.pos.x - u.x * Lout, this.pos.y - u.y * Lout, 3);
     // 행성
     stroke(240, 255 * this.ink); strokeWeight(1.4); fill(20);
     circle(this.pos.x, this.pos.y, this.size);
