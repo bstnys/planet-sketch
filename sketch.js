@@ -9,10 +9,11 @@
 //  · 다른 행성(작은 원)   : 내가 통제할 수 없다. 내가 무엇을 하든 자기 궤도를 돈다
 //
 // 인터랙션
-//  · 마우스 누르고 있기 : 태양이 내 행성을 더 세게 당긴다 → 끌려 들어가며 빨라진다
-//                         떼면 원래 힘으로 돌아오고, 붙은 속도로 멀리 튕겨 나갔다 다시 돌아온다
+//  · 마우스 누르고 있기   : 당기기 — 태양이 내 행성을 더 세게 당긴다 → 안으로 끌려 들어간다
+//  · 스페이스 누르고 있기 : 밀기 — 내 행성을 나아가는 쪽으로 민다 → 빨라지며 바깥으로 벌어진다
+//  · 떼면 원래 힘으로 돌아오고, 붙은 속도만큼 반대로 흔들리다 천천히 원래 궤도로 돌아온다
 
-let sun, GM, R0, pullMul = 1;
+let sun, GM, R0, pullMul = 1, pushAmt = 0;
 let mine, other;
 
 class Planet {
@@ -26,7 +27,7 @@ class Planet {
   update() {
     let mul = this.controllable ? pullMul : 1;   // 통제할 수 없는 행성은 내 손길과 무관
     let steps = constrain(ceil(this.vel.mag() * 3), 4, 40);
-    let edge = min(width, height) * 0.45;
+    let edge = min(width, height) * 0.42;
     for (let k = 0; k < steps; k++) {
       let d = p5.Vector.sub(sun, this.pos);
       let r = max(d.mag(), 1);
@@ -37,13 +38,21 @@ class Planet {
         let out = d.copy().mult(-1 / r);
         let vr = this.vel.dot(out);
         if (vr > 0) this.vel.sub(p5.Vector.mult(out, vr * 0.08 / steps * (r - edge) / 20));
+        this.vel.add(p5.Vector.mult(out, -(r - edge) * 0.0015 / steps)); // 바깥에선 안쪽으로 살짝 되밀기
       }
-      // 내 행성만: 밀당이 끝나면 아주 천천히 원래 원 궤도로 돌아오려는 성질
+      // 내 행성만: 밀당이 끝나면 천천히 원래 궤도(home)로 돌아오려는 성질
       if (this.controllable) {
-        let vc = circularSpeed(max(r, R0 * 0.3));
+        let back = constrain((this.home - r) / this.home, -0.5, 0.5);   // 바깥이면 조금 느리게 → 안으로
+        let vc = circularSpeed(max(r, R0 * 0.3)) * (1 + 0.25 * back);
         let tangent = createVector(-d.y, d.x).normalize();
         if (tangent.dot(this.vel) < 0) tangent.mult(-1);
-        this.vel.lerp(tangent.mult(vc), 0.0015 / steps);
+        this.vel.lerp(tangent.mult(vc), (pushAmt > 0.05 || pullMul > 1.05 ? 0.0015 : 0.004) / steps);
+      }
+      // 밀기: 내 행성을 나아가는 방향으로 민다 (속도가 붙으며 바깥으로 벌어진다)
+      if (this.controllable && pushAmt > 0.001) {
+        let ahead = this.vel.copy().normalize();
+        let room = constrain((edge - r) / (edge * 0.25), 0, 1);   // 화면 끝에 가까울수록 덜 밀린다
+        this.vel.add(ahead.mult(pushAmt * 0.012 * room / steps));
       }
       this.vel.limit(circularSpeed(R0) * 3.2);
       this.pos.add(p5.Vector.mult(this.vel, 1 / steps));
@@ -105,6 +114,8 @@ function draw() {
   background(20);
   // 누르는 동안 태양이 서서히 더 세게 당기고, 떼면 서서히 원래대로 (내 행성에만)
   pullMul = lerp(pullMul, mouseIsPressed ? 2.2 : 1, 0.03);
+  // 스페이스를 누르는 동안 서서히 더 세게 밀고, 떼면 서서히 멈춘다 (내 행성에만)
+  pushAmt = lerp(pushAmt, keyIsDown(32) ? 1 : 0, 0.05);
 
   other.update();
   mine.update();
@@ -116,6 +127,8 @@ function draw() {
 }
 
 // 창 크기가 바뀌어도 처음부터 다시 시작하지 않고 이어간다
+function keyPressed() { if (key === ' ') return false; } // 스페이스로 페이지가 스크롤되지 않게
+
 function windowResized() {
   let ow = width, oh = height;
   resizeCanvas(windowWidth, windowHeight);
